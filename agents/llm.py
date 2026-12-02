@@ -14,6 +14,8 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from usage import tracker
+
 load_dotenv()  # reads GEMINI_API_KEY (and optional GEMINI_MODEL) from .env
 
 # Model used when an agent doesn't ask for a specific one.
@@ -26,11 +28,6 @@ MAX_RETRIES = 3  # error handling: retry a failed call a few times before giving
 FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash")
 
 TIMEOUT_MS = 180_000  # error handling: give up on a call after 3 minutes instead of hanging forever
-
-# Usage counts, filled in by ask() after every successful call:
-# {"model-name": {"numApiCalls": int, "totalTokens": int}}
-# The usage tracker reads this to build the required JSON report.
-USAGE: dict[str, dict[str, int]] = {}
 
 _client: genai.Client | None = None
 
@@ -47,13 +44,11 @@ def _get_client() -> genai.Client:
 
 
 def _record_usage(model: str, response) -> None:
-    """Add one API call and its real token count (from Gemini's response) to USAGE."""
+    """Send one API call and its real token count (from Gemini's response) to the usage tracker."""
     tokens = 0
     if response.usage_metadata and response.usage_metadata.total_token_count:
         tokens = response.usage_metadata.total_token_count  # reported by the API, not estimated
-    entry = USAGE.setdefault(model, {"numApiCalls": 0, "totalTokens": 0})
-    entry["numApiCalls"] += 1
-    entry["totalTokens"] += tokens
+    tracker.record(model, tokens)
 
 
 async def ask(prompt: str, *, system: str = "", model: str = DEFAULT_MODEL, want_json: bool = False) -> str:

@@ -1,4 +1,5 @@
-# Name: <YOUR NAME>   Student ID: <YOUR STUDENT ID>
+# Name: Partha khundrakpam
+
 """Coder agent: generates application code from the Analyst's spec."""
 
 import ast
@@ -9,8 +10,8 @@ from agents.base import Agent
 from agents.llm import ask
 from mcp_client.client import MCPClient
 
-# The Coder has the hardest job, so it uses the stronger model
-CODER_MODEL = "gemini-3.8-flash"
+# The Coder has the hardest job, so it uses a stronger model than the Analyst and Tester
+CODER_MODEL = "gemini-3.5-flash"
 
 MAX_FIX_ATTEMPTS = 2  # error handling: how many times to ask Gemini to repair broken code
 

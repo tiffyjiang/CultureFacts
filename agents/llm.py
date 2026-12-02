@@ -1,4 +1,5 @@
 # Name: Partha khundrakpam
+
 """
 Shared helper every agent uses to call the Gemini model.
 Keeps the API key, retries and usage counting in one place, so each
@@ -23,6 +24,8 @@ MAX_RETRIES = 3  # error handling: retry a failed call a few times before giving
 
 # Error handling: if a model keeps failing (e.g. 503 "high demand"), switch to this backup model
 FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash")
+
+TIMEOUT_MS = 180_000  # error handling: give up on a call after 3 minutes instead of hanging forever
 
 # Usage counts, filled in by ask() after every successful call:
 # {"model-name": {"numApiCalls": int, "totalTokens": int}}
@@ -60,13 +63,15 @@ async def ask(prompt: str, *, system: str = "", model: str = DEFAULT_MODEL, want
     want_json: ask Gemini to reply with JSON only (used for structured output).
     Tries the requested model first; if every retry fails, tries FALLBACK_MODEL once more.
     """
+    # The backup must be a different model; if this call already uses FALLBACK_MODEL, fall back to the default
+    backup = FALLBACK_MODEL if model != FALLBACK_MODEL else DEFAULT_MODEL
     try:
         return await _ask_with_retries(prompt, system, model, want_json)
     except RuntimeError:
-        if model == FALLBACK_MODEL:
+        if backup == model:
             raise
-        print(f"[llm] {model} unavailable, switching to backup model {FALLBACK_MODEL}")
-        return await _ask_with_retries(prompt, system, FALLBACK_MODEL, want_json)
+        print(f"[llm] {model} unavailable, switching to backup model {backup}")
+        return await _ask_with_retries(prompt, system, backup, want_json)
 
 
 async def _ask_with_retries(prompt: str, system: str, model: str, want_json: bool) -> str:
@@ -74,6 +79,7 @@ async def _ask_with_retries(prompt: str, system: str, model: str, want_json: boo
     config = types.GenerateContentConfig(
         system_instruction=system or None,
         response_mime_type="application/json" if want_json else None,
+        http_options=types.HttpOptions(timeout=TIMEOUT_MS),
     )
 
     last_error: Exception | None = None

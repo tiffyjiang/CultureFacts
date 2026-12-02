@@ -21,6 +21,9 @@ DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 MAX_RETRIES = 3  # error handling: retry a failed call a few times before giving up
 
+# Error handling: if a model keeps failing (e.g. 503 "high demand"), switch to this backup model
+FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash")
+
 # Usage counts, filled in by ask() after every successful call:
 # {"model-name": {"numApiCalls": int, "totalTokens": int}}
 # The usage tracker reads this to build the required JSON report.
@@ -55,8 +58,19 @@ async def ask(prompt: str, *, system: str = "", model: str = DEFAULT_MODEL, want
     Send one prompt to Gemini and return its text reply.
     system: instructions describing the agent's role.
     want_json: ask Gemini to reply with JSON only (used for structured output).
-    Retries up to MAX_RETRIES times, waiting longer after each failure.
+    Tries the requested model first; if every retry fails, tries FALLBACK_MODEL once more.
     """
+    try:
+        return await _ask_with_retries(prompt, system, model, want_json)
+    except RuntimeError:
+        if model == FALLBACK_MODEL:
+            raise
+        print(f"[llm] {model} unavailable, switching to backup model {FALLBACK_MODEL}")
+        return await _ask_with_retries(prompt, system, FALLBACK_MODEL, want_json)
+
+
+async def _ask_with_retries(prompt: str, system: str, model: str, want_json: bool) -> str:
+    """Call one model, retrying up to MAX_RETRIES times and waiting longer after each failure."""
     config = types.GenerateContentConfig(
         system_instruction=system or None,
         response_mime_type="application/json" if want_json else None,

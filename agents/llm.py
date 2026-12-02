@@ -1,0 +1,92 @@
+# Name: Partha khundrakpam
+"""
+Shared helper every agent uses to call the Gemini model.
+Keeps the API key, retries and usage counting in one place, so each
+agent only has to write its prompt.
+"""
+
+import asyncio
+import json
+import os
+
+from dotenv import load_dotenv
+from google import genai
+from google.genai import types
+
+load_dotenv()  # reads GEMINI_API_KEY (and optional GEMINI_MODEL) from .env
+
+# Model used when an agent doesn't ask for a specific one.
+# Override it in .env with GEMINI_MODEL=... if your key needs a different model.
+DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+MAX_RETRIES = 3  # error handling: retry a failed call a few times before giving up
+
+# Usage counts, filled in by ask() after every successful call:
+# {"model-name": {"numApiCalls": int, "totalTokens": int}}
+# The usage tracker reads this to build the required JSON report.
+USAGE: dict[str, dict[str, int]] = {}
+
+_client: genai.Client | None = None
+
+
+def _get_client() -> genai.Client:
+    """Create the Gemini client once, the first time an agent needs it."""
+    global _client
+    if _client is None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY is missing. Add it to a .env file in the project root.")
+        _client = genai.Client(api_key=api_key)
+    return _client
+
+
+def _record_usage(model: str, response) -> None:
+    """Add one API call and its real token count (from Gemini's response) to USAGE."""
+    tokens = 0
+    if response.usage_metadata and response.usage_metadata.total_token_count:
+        tokens = response.usage_metadata.total_token_count  # reported by the API, not estimated
+    entry = USAGE.setdefault(model, {"numApiCalls": 0, "totalTokens": 0})
+    entry["numApiCalls"] += 1
+    entry["totalTokens"] += tokens
+
+
+async def ask(prompt: str, *, system: str = "", model: str = DEFAULT_MODEL, want_json: bool = False) -> str:
+    """
+    Send one prompt to Gemini and return its text reply.
+    system: instructions describing the agent's role.
+    want_json: ask Gemini to reply with JSON only (used for structured output).
+    Retries up to MAX_RETRIES times, waiting longer after each failure.
+    """
+    config = types.GenerateContentConfig(
+        system_instruction=system or None,
+        response_mime_type="application/json" if want_json else None,
+    )
+
+    last_error: Exception | None = None
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                model=model, contents=prompt, config=config
+            )
+            _record_usage(model, response)
+            if not response.text:
+                raise RuntimeError("Gemini returned an empty reply")
+            return response.text
+        except Exception as error:  # network errors, rate limits, empty replies
+            last_error = error
+            print(f"[llm] call to {model} failed (attempt {attempt}/{MAX_RETRIES}): {error}")
+            if attempt < MAX_RETRIES:
+                await asyncio.sleep(2 * attempt)  # back off: 2s, then 4s
+
+    raise RuntimeError(f"Gemini call failed after {MAX_RETRIES} attempts: {last_error}")
+
+
+async def ask_json(prompt: str, *, system: str = "", model: str = DEFAULT_MODEL) -> dict:
+    """Like ask(), but parses the reply as JSON. Asks once more if the JSON is invalid."""
+    reply = await ask(prompt, system=system, model=model, want_json=True)
+    try:
+        return json.loads(reply)
+    except json.JSONDecodeError:
+        print("[llm] reply was not valid JSON, asking again")
+        retry_prompt = prompt + "\n\nYour last reply was not valid JSON. Reply with valid JSON only."
+        return json.loads(await ask(retry_prompt, system=system, model=model, want_json=True))

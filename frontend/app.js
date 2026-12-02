@@ -1,4 +1,5 @@
 // Culture Facts AI Coder — frontend.
+// Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam - 12207727, Sohail Sandhu — 36449639
 // Renders the pipeline, output tabs and usage report. Data below is sample
 // output until the page is wired to the orchestrator's run_pipeline().
 

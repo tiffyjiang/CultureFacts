@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Culture Facts AI Coder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+        </div>
+        <div>
+          <div class="brand-title">Culture Facts AI Coder</div>
+          <div class="brand-sub">Multi-agent code generator · MCP</div>
+        </div>
+      </div>
+      <div class="status">
+        <span class="status-dot"></span>
+        <span>Gemini · MCP connected</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <div class="row row-stretch">
+      <div class="card input-card">
+        <div class="card-title">Input</div>
+        <label for="desc" class="field-label">Description</label>
+        <textarea id="desc" rows="3" class="desc">Culture Facts is a software application that provides users with interesting and educational facts about different cultures from around the world.</textarea>
+        <label for="reqs" class="field-label">Requirements</label>
+        <span class="hint">Please input one per line</span>
+        <textarea id="reqs" rows="11" class="reqs mono">1. Store facts with country, region, category, text
+2. Show a random culture fact
+3. View all facts for a country
+4. Filter facts by region
+5. Filter facts by category
+6. Search facts by keyword
+7. Save facts to favorites
+8. View and remove favorites
+9. Add a new fact (reject empty fields)
+10. Show a message when no results match</textarea>
+        <div class="btn-row">
+          <button type="button" class="btn" id="upload-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            Upload .txt
+          </button>
+          <input type="file" id="upload-input" accept=".txt,text/plain" hidden>
+          <button type="button" class="btn btn-danger" id="clear-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path><path d="M22 21H7"></path><path d="m5 11 9 9"></path></svg>
+            <span>Clear</span>
+          </button>
+        </div>
+        <button type="button" class="btn-primary" id="generate-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Generate code &amp; tests</span>
+        </button>
+      </div>
+
+      <div class="card pipeline-card">
+        <div class="card-title">Agent pipeline</div>
+        <div id="steps" class="steps"></div>
+      </div>
+    </div>
+
+    <div class="row row-start">
+      <section class="card output-card">
+        <div class="output-head">
+          <div class="card-title">Output</div>
+        </div>
+        <div role="tablist" class="tabs" id="tabs"></div>
+
+        <div class="tab-body">
+          <div class="panel" id="panel-code" role="tabpanel">
+            <div class="chips">
+              <span class="chip chip-blue mono">culture_facts.py</span>
+              <span class="chip chip-gray mono">facts.json</span>
+            </div>
+            <pre class="code" id="code-text"></pre>
+          </div>
+
+          <div class="panel" id="panel-tests" role="tabpanel" hidden>
+            <span class="chip chip-blue mono chip-start">test_culture_facts.py</span>
+            <pre class="code" id="test-text"></pre>
+          </div>
+
+          <div class="panel panel-results" id="panel-results" role="tabpanel" hidden>
+            <div class="stats">
+              <div class="stat"><div class="stat-label">Passed</div><div class="stat-value pass" id="stat-passed"></div></div>
+              <div class="stat"><div class="stat-label">Failed</div><div class="stat-value fail" id="stat-failed"></div></div>
+              <div class="stat"><div class="stat-label">Pass rate (need 80%)</div><div class="stat-value" id="stat-rate"></div></div>
+            </div>
+            <div class="results" id="results"></div>
+          </div>
+
+          <div class="panel panel-run" id="panel-run" role="tabpanel" hidden>
+            <div class="run-title">Run the generated app</div>
+            <pre class="code code-sm">cd generated/culture_facts
+python culture_facts.py</pre>
+            <div class="run-title">Run the generated tests</div>
+            <pre class="code code-sm">pip install pytest
+python run_tests.py</pre>
+            <div class="muted">Generated files are saved to <span class="mono">generated/culture_facts/</span>.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card usage-card">
+        <div class="usage-head">
+          <div class="card-title">Model usage report</div>
+          <button type="button" class="btn btn-download" id="download-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Download <span class="mono download-file">usage_report.json</span></span>
+          </button>
+        </div>
+        <div class="usage-body">
+          <div class="usage-list" id="usage"></div>
+          <pre class="code usage-json" id="usage-json"></pre>
+        </div>
+      </section>
+    </div>
+
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

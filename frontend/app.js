@@ -12,10 +12,11 @@ const TABS = [
 const DONE = { bg: '#DCFCE7', fg: '#15803D', mark: '✓', status: 'Done' };
 
 const STEPS = [
-  { name: 'Planner agent', desc: 'Turns requirements into a structured spec', call: 'mcp → planner.create_spec()' },
-  { name: 'Coder agent', desc: 'Writes the app from the spec', call: 'mcp → coder.generate_code()' },
-  { name: 'Tester agent', desc: 'Writes 10+ pytest cases for the code', call: 'mcp → tester.generate_tests()' },
-  { name: 'Runner', desc: 'Saves files and runs the test suite', call: 'mcp → runner.run_tests()' },
+  // Mirrors orchestrator/pipeline.py: Analyst → Coder → Tester → run_tests
+  { name: 'Analyst agent', desc: 'Turns raw requirements into a structured spec', call: 'mcp → send_message(spec → coder)' },
+  { name: 'Coder agent', desc: 'Generates runnable app code from the spec', call: 'mcp → write_file() · send_message(code_ready → tester)' },
+  { name: 'Tester agent', desc: 'Generates 10+ pytest cases for the code', call: 'mcp → write_file() · send_message(tests_ready → orchestrator)' },
+  { name: 'Orchestrator', desc: 'Runs the generated test suite', call: 'mcp → run_tests()' },
 ];
 
 const RESULTS = [
@@ -34,7 +35,7 @@ const RESULTS = [
 ];
 
 const USAGE = {
-  'model-a': { label: 'model-a (planner)', numApiCalls: 2, totalTokens: 3412 },
+  'model-a': { label: 'model-a (analyst)', numApiCalls: 2, totalTokens: 3412 },
   'model-b': { label: 'model-b (coder, tester)', numApiCalls: 5, totalTokens: 18906 },
 };
 

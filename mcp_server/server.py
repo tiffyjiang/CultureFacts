@@ -87,18 +87,33 @@ def reset_workspace() -> str:
 def run_tests(test_path: str = "tests") -> dict:
     """Run pytest on generated tests; return pass/fail counts and output."""
     target = _safe_path(test_path)
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", str(target), "-q", "--no-header", "-p", "no:cacheprovider"],
-        cwd=WORKSPACE,
-        stdin=subprocess.DEVNULL,                           # don't inherit the MCP stdio pipe (Windows hang)
-        capture_output=True,
-        text=True,
-        timeout=120,                                        # guardrail: no infinite loops
-        env={**os.environ, "PYTHONPATH": str(WORKSPACE)},   # lets tests `import app...`
-    )
+
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", str(target), "-q",
+             "--no-header", "-p", "no:cacheprovider"],
+            cwd=WORKSPACE,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env={**os.environ, "PYTHONPATH": str(WORKSPACE)},
+        )
+
+    except subprocess.TimeoutExpired as exc:
+        # Return a structured error instead of propagating the timeout.
+        return {
+            "passed": 0,
+            "failed": 0,
+            "error": 1,
+            "total": 1,
+            "exit_code": 124,
+            "output": f"Test execution timeout after {exc.timeout} seconds.",
+        }
+
     output = proc.stdout + proc.stderr
 
-    # Parse pytest's summary line, e.g. "8 passed, 2 failed in 0.12s"
+    # Parse pytest's summary line to obtain test results.
     counts = {"passed": 0, "failed": 0, "error": 0}
     for number, word in re.findall(r"(\d+) (passed|failed|errors?)", output):
         counts["error" if word.startswith("error") else word] += int(number)
@@ -107,7 +122,7 @@ def run_tests(test_path: str = "tests") -> dict:
         **counts,
         "total": sum(counts.values()),
         "exit_code": proc.returncode,
-        "output": output[-4000:],  # tail only, keeps responses small
+        "output": output[-4000:],
     }
 
 

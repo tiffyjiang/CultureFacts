@@ -17,6 +17,15 @@ def main() -> None:
     req_file = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_REQUIREMENTS
     results = asyncio.run(run_pipeline(req_file.read_text(encoding="utf-8")))
 
+    # Report pipeline failures before accessing generated results.
+    if not results.get("success", True):
+        print(
+            f"\nPipeline failed at {results['failed_agent']}: "
+            f"{results['error']}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     print("\nMCP tools discovered:", ", ".join(results["tools"]))
 
     print("\nAgent messages (via MCP):")

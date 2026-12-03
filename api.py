@@ -1,4 +1,10 @@
-# Name: Tiffany Yan  Student ID: 51494306
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+# Author: Tiffany Yan
+
 """
 Web API for the Culture Facts AI Coder: lets the frontend run the pipeline.
 Also serves the frontend, so the page and the API share one address.

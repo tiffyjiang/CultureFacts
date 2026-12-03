@@ -1,3 +1,9 @@
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+
 """
 Command-line entry point: runs the pipeline once and prints a summary.
 Usage: python main.py [path/to/requirements.md]

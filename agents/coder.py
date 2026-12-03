@@ -1,4 +1,9 @@
-# Name: Partha khundrakpam ID: 12207727
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+# Author: Partha Khundrakpam
 
 """Coder agent: generates application code from the Analyst's spec."""
 

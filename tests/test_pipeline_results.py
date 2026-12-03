@@ -1,5 +1,9 @@
-# Name: Tiffany Yan
-# Student ID: 51494306
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+# Author: Tiffany Yan
 # Purpose: Test the extra results run_pipeline() returns for the GUI
 #          (steps, file contents, usage, description) and per-test results from run_tests.
 

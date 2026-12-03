@@ -1,5 +1,5 @@
 // Culture Facts AI Coder — frontend.
-// Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam - 12207727, Sohail Sandhu — 36449639
+// Group 14 members: Connor Ng - 24947750 · Tiffany Yan - 51494306 · Partha Khundrakpam - 12207727 · Sohail Sandhu - 36449639
 // Sends the description and requirements to the backend (api.py → run_pipeline()),
 // then renders the pipeline steps, generated code and tests, test results and usage report.
 

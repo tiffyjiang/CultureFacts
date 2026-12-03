@@ -1,3 +1,9 @@
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+
 """
 MCP client for Culture Facts: launches the server over stdio, performs the
 MCP handshake, and lets the rest of the code call tools.

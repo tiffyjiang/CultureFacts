@@ -5,7 +5,6 @@ import json
 
 from agents.base import Agent
 from agents.llm import ask_json
-from usage import tracker
 from mcp_client.client import MCPClient
 
 # Where the Coder will write the app; the Tester imports from this module.
@@ -50,9 +49,6 @@ class AnalystAgent(Agent):
         """Send the requirements to Gemini, check the spec it returns, and pass it on as JSON."""
         if not content.strip():
             raise ValueError("No requirements were given to the Analyst")
-
-        # The Analyst is always the first agent, so a new run starts here: clear the usage counts
-        tracker.reset()
 
         spec = await ask_json(PROMPT_TEMPLATE.format(requirements=content), system=SYSTEM_PROMPT)
 

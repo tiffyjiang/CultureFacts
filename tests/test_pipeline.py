@@ -116,6 +116,8 @@ def test_final_validation(
             return ["app/culture_facts.py"]
         if name == "read_messages":
             return []
+        if name == "read_file":
+            return "# generated code"
         return None
 
     mcp = MagicMock()

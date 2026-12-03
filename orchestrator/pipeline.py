@@ -1,24 +1,38 @@
 """
 Orchestrator: runs the full pipeline. Every handoff is an MCP message:
 requirements -> Analyst -> Coder -> Tester -> run_tests
-The GUI should call run_pipeline(requirements_text) and display the result.
+The GUI should call run_pipeline(requirements_text, description) and display the result.
 """
+
+import time
 
 from agents.analyst import AnalystAgent
 from agents.coder import CoderAgent
 from agents.tester import TesterAgent
 from mcp_client.client import MCPClient
+from usage import tracker
 
 AGENT_NAMES = ["analyst", "coder", "tester", "orchestrator"]
 
 
-async def run_pipeline(requirements: str) -> dict:
-    """Run every agent in order; return tools, messages, files and test results."""
+async def run_pipeline(requirements: str, description: str = "") -> dict:
+    """Run every agent in order; return status, messages, files, test results and usage."""
     agents = [
         AnalystAgent(next_agent="coder"),
         CoderAgent(next_agent="tester"),
         TesterAgent(next_agent="orchestrator"),
     ]
+
+    # One entry per pipeline step, for the GUI; "orchestrator" is the final test run
+    steps = [{"name": name, "status": "skipped", "seconds": 0.0} for name in AGENT_NAMES]
+
+    # Start each run with fresh usage counts
+    tracker.reset()
+
+    # The description, if given, gives the Analyst context for the requirements
+    content = requirements
+    if description.strip():
+        content = f"Description: {description.strip()}\n\nRequirements:\n{requirements}"
 
     async with MCPClient() as mcp:
         await mcp.call_tool("reset_workspace")
@@ -29,37 +43,41 @@ async def run_pipeline(requirements: str) -> dict:
             sender="orchestrator",
             recipient=agents[0].name,
             msg_type="requirements",
-            content=requirements,
+            content=content,
         )
 
         # Each agent reads its inbox and hands off to the next via MCP
-        for agent in agents:
+        for agent, step in zip(agents, steps):
             print(f"[orchestrator] running {agent.name}: {agent.role}")
+            started = time.perf_counter()
 
             try:
                 await agent.step(mcp)
+                step["status"] = "done"
 
             except Exception as exc:
-                # Stop the pipeline and report which agent failed.
+                # Stop the pipeline and report which agent failed,
+                # but still return whatever was produced before the failure.
                 print(f"[orchestrator] {agent.name} failed: {exc}")
+                step["status"] = "failed"
+                step["seconds"] = round(time.perf_counter() - started, 1)
 
                 return {
                     "success": False,
                     "failed_agent": agent.name,
                     "error": str(exc),
-                    "tools": mcp.tool_names,
-                    "messages": [],
-                    "files": [],
                     "test_results": None,
-            }
+                    "steps": steps,
+                    **await _collect_results(mcp),
+                }
 
-        # Collect every message for the GUI/demo, in send order
-        messages = []
-        for name in AGENT_NAMES:
-            messages += await mcp.call_tool("read_messages", recipient=name)
+            step["seconds"] = round(time.perf_counter() - started, 1)
 
         # Execute the final tests and validate the assignment requirements.
+        started = time.perf_counter()
         test_results = await mcp.call_tool("run_tests")
+        steps[-1]["status"] = "done"
+        steps[-1]["seconds"] = round(time.perf_counter() - started, 1)
 
         total = test_results["total"]
         passed = test_results["passed"]
@@ -83,8 +101,25 @@ async def run_pipeline(requirements: str) -> dict:
                 f"{passed}/{total} tests passed "
                 f"({pass_rate:.1%})."
             ),
-            "tools": mcp.tool_names,
-            "messages": sorted(messages, key=lambda m: m["id"]),
-            "files": await mcp.call_tool("list_files"),
             "test_results": test_results,
+            "steps": steps,
+            **await _collect_results(mcp),
         }
+
+
+async def _collect_results(mcp: MCPClient) -> dict:
+    """Gather the tools, messages, generated files (with contents) and usage for the GUI."""
+    messages = []
+    for name in AGENT_NAMES:
+        messages += await mcp.call_tool("read_messages", recipient=name)
+
+    files = await mcp.call_tool("list_files")
+    file_contents = {path: await mcp.call_tool("read_file", path=path) for path in files}
+
+    return {
+        "tools": mcp.tool_names,
+        "messages": sorted(messages, key=lambda m: m["id"]),
+        "files": files,
+        "file_contents": file_contents,
+        "usage": tracker.get_report(),
+    }

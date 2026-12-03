@@ -22,7 +22,10 @@ Requires Python 3.10 or newer.
 
 ## Running the web app
 
+Activate the virtual environment first, in every new terminal window. Your prompt shows `(.venv)` when it is active. Without it you get `python: command not found` on macOS, or import errors.
+
 ```bash
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 python api.py
 ```
 
@@ -37,6 +40,8 @@ PORT=8001 python api.py              # Windows PowerShell: $env:PORT=8001; pytho
 The badge in the top-right corner shows whether the backend is ready. If it says the API key is missing, add the key to `.env` and restart `api.py`. Open the page through `api.py`. Opening `frontend/index.html` directly will show "Backend offline".
 
 ## Running from the command line
+
+With the virtual environment active:
 
 ```bash
 python main.py                                  # uses requirements/culture_facts.md

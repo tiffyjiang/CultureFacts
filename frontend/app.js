@@ -1,7 +1,7 @@
 // Culture Facts AI Coder — frontend.
 // Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam - 12207727, Sohail Sandhu — 36449639
-// Renders the pipeline, output tabs and usage report. Data below is sample
-// output until the page is wired to the orchestrator's run_pipeline().
+// Sends the description and requirements to the backend (api.py → run_pipeline()),
+// then renders the pipeline steps, generated code and tests, test results and usage report.
 
 const TABS = [
   ['code', 'Code'],
@@ -10,62 +10,26 @@ const TABS = [
   ['run', 'How to run'],
 ];
 
-const DONE = { bg: '#DCFCE7', fg: '#15803D', mark: '✓', status: 'Done' };
-
+// Mirrors orchestrator/pipeline.py: Analyst → Coder → Tester → run_tests.
+// `key` matches the step names the backend returns.
 const STEPS = [
-  // Mirrors orchestrator/pipeline.py: Analyst → Coder → Tester → run_tests
-  { name: 'Analyst agent', desc: 'Turns raw requirements into a structured spec', call: 'mcp → send_message(spec → coder)' },
-  { name: 'Coder agent', desc: 'Generates runnable app code from the spec', call: 'mcp → write_file() · send_message(code_ready → tester)' },
-  { name: 'Tester agent', desc: 'Generates 10+ pytest cases for the code', call: 'mcp → write_file() · send_message(tests_ready → orchestrator)' },
-  { name: 'Orchestrator', desc: 'Runs the generated test suite', call: 'mcp → run_tests()' },
+  { key: 'analyst', name: 'Analyst agent', desc: 'Turns raw requirements into a structured spec', call: 'mcp → send_message(spec → coder)' },
+  { key: 'coder', name: 'Coder agent', desc: 'Generates runnable app code from the spec', call: 'mcp → write_file() · send_message(code_ready → tester)' },
+  { key: 'tester', name: 'Tester agent', desc: 'Generates 10+ pytest cases for the code', call: 'mcp → write_file() · send_message(tests_ready → orchestrator)' },
+  { key: 'orchestrator', name: 'Orchestrator', desc: 'Runs the generated test suite', call: 'mcp → run_tests()' },
 ];
 
-const RESULTS = [
-  ['test_random_fact_returns_fact', true],
-  ['test_facts_by_country', true],
-  ['test_filter_by_region', true],
-  ['test_filter_by_category', true],
-  ['test_search_keyword', true],
-  ['test_search_no_results_message', true],
-  ['test_add_favorite', true],
-  ['test_remove_favorite', true],
-  ['test_add_fact_valid', true],
-  ['test_add_fact_rejects_empty_country', true],
-  ['test_unknown_country_message', true],
-  ['test_category_case_insensitive', false],
-];
-
-const USAGE = {
-  'model-a': { label: 'model-a (analyst)', numApiCalls: 2, totalTokens: 3412 },
-  'model-b': { label: 'model-b (coder, tester)', numApiCalls: 5, totalTokens: 18906 },
+// How each step status looks: dot colors, the mark inside the dot, and the label
+const STEP_STYLES = {
+  idle: { bg: '#F3F4F6', fg: '#4B5563', mark: null, label: 'Waiting' },
+  running: { bg: '#DBEAFE', fg: '#1D4ED8', mark: '…', label: 'Running…' },
+  done: { bg: '#DCFCE7', fg: '#15803D', mark: '✓', label: 'Done' },
+  failed: { bg: '#FEE2E2', fg: '#B91C1C', mark: '✕', label: 'Failed' },
+  skipped: { bg: '#F3F4F6', fg: '#4B5563', mark: '–', label: 'Skipped' },
 };
 
-const CODE_TEXT = `# Name: [YOUR NAME]  Student ID: [YOUR ID]
-import json, random
-
-def load_facts(path="facts.json"):
-    """Load all culture facts from the JSON file."""
-    with open(path) as f:
-        return json.load(f)
-
-def random_fact(facts):
-    """Return one random fact."""
-    return random.choice(facts)
-
-def filter_by_region(facts, region):
-    """Return facts whose region matches."""
-    return [f for f in facts if f["region"] == region]`;
-
-const TEST_TEXT = `from culture_facts import filter_by_region, add_fact
-
-def test_filter_by_region():
-    facts = [{"region": "Asia"}, {"region": "Europe"}]
-    assert filter_by_region(facts, "Asia") == [{"region": "Asia"}]
-
-def test_add_fact_rejects_empty_country():
-    ok, msg = add_fact([], country="", region="Asia",
-                       category="food", text="...")
-    assert ok is False`;
+const PLACEHOLDER_CODE = '# Click "Generate code & tests" to run the pipeline.';
+const NOT_GENERATED = '# Not generated: the pipeline stopped before this step.';
 
 const $ = (id) => document.getElementById(id);
 
@@ -75,6 +39,8 @@ function el(tag, className, text) {
   if (text != null) node.textContent = text;
   return node;
 }
+
+// ---------- Tabs ----------
 
 let activeTab = 'code';
 
@@ -101,56 +67,114 @@ function selectTab(id) {
   renderTabs();
 }
 
-function renderSteps() {
+// ---------- Pipeline steps ----------
+
+// statuses: { analyst: { status, seconds }, ... }; missing steps show as idle
+function renderSteps(statuses = {}) {
   const list = $('steps');
   list.replaceChildren();
-  for (const s of STEPS) {
+  STEPS.forEach((s, i) => {
+    const { status = 'idle', seconds } = statuses[s.key] || {};
+    const style = STEP_STYLES[status] || STEP_STYLES.idle;
+
     const row = el('div', 'step');
-    const dot = el('div', 'step-dot', DONE.mark);
-    dot.style.background = DONE.bg;
-    dot.style.color = DONE.fg;
+    const dot = el('div', 'step-dot', style.mark ?? String(i + 1));
+    dot.style.background = style.bg;
+    dot.style.color = style.fg;
 
     const body = el('div', 'step-body');
     const head = el('div', 'step-head');
-    const status = el('span', 'step-status', DONE.status);
-    status.style.color = DONE.fg;
-    head.append(el('span', 'step-name', s.name), status);
+    const showTime = (status === 'done' || status === 'failed') && seconds != null;
+    const label = showTime ? `${style.label} · ${seconds}s` : style.label;
+    const statusEl = el('span', 'step-status', label);
+    statusEl.style.color = style.fg;
+    head.append(el('span', 'step-name', s.name), statusEl);
     body.append(head, el('div', 'step-desc', s.desc), el('div', 'step-call', s.call));
 
     row.append(dot, body);
     list.append(row);
-  }
+  });
 }
 
-function renderResults() {
-  const passed = RESULTS.filter(([, ok]) => ok).length;
-  const failed = RESULTS.length - passed;
-  $('stat-passed').textContent = passed;
-  $('stat-failed').textContent = failed;
-  $('stat-rate').textContent = `${Math.round((passed / RESULTS.length) * 100)}%`;
+function allSteps(status) {
+  return Object.fromEntries(STEPS.map((s) => [s.key, { status }]));
+}
 
+function stepName(key) {
+  const step = STEPS.find((s) => s.key === key);
+  return step ? step.name : key;
+}
+
+// ---------- Code and tests ----------
+
+// Show the files under `prefix` (e.g. "app/") with a chip per file; skips empty __init__.py files
+function renderFiles(fileContents, prefix, chipsId, codeId, emptyText) {
+  const files = Object.entries(fileContents || {})
+    .filter(([path, content]) => path.startsWith(prefix) && !path.endsWith('__init__.py') && content != null);
+
+  const chips = $(chipsId);
+  chips.replaceChildren(...files.map(([path]) => el('span', 'chip chip-blue mono', path.split('/').pop())));
+  chips.hidden = files.length === 0;
+
+  $(codeId).textContent = files.length === 0
+    ? emptyText
+    : files.length === 1
+      ? files[0][1]
+      : files.map(([path, content]) => `# ---- ${path} ----\n${content}`).join('\n\n');
+}
+
+// ---------- Test results ----------
+
+function renderResults(testResults) {
   const list = $('results');
   list.replaceChildren();
-  for (const [name, ok] of RESULTS) {
+  $('results-output').hidden = true;
+
+  if (!testResults) {
+    for (const id of ['stat-passed', 'stat-failed', 'stat-rate']) $(id).textContent = '–';
+    list.append(el('div', 'result muted', 'No test results yet.'));
+    return;
+  }
+
+  const { passed, total, tests = [], output = '' } = testResults;
+  $('stat-passed').textContent = passed;
+  $('stat-failed').textContent = total - passed;  // failures and errors
+  $('stat-rate').textContent = total > 0 ? `${Math.round((passed / total) * 100)}%` : '–';
+
+  for (const { name, passed: ok } of tests) {
     const row = el('div', 'result');
     const status = el('span', 'result-status', ok ? 'PASS' : 'FAIL');
-    status.style.color = ok ? '#15803D' : '#B91C1C';
+    status.style.color = ok ? 'var(--pass)' : 'var(--fail)';
     row.append(el('span', 'result-name', name), status);
     list.append(row);
   }
+
+  // No per-test lines (e.g. pytest could not import the code): show pytest's own output instead
+  if (tests.length === 0) {
+    list.append(el('div', 'result muted', 'pytest did not report individual tests. Its output is below.'));
+    $('results-output').textContent = output;
+    $('results-output').hidden = !output;
+  }
 }
+
+// ---------- Usage report ----------
+
+let currentUsage = {};
 
 function usageJson() {
-  const lines = Object.entries(USAGE).map(
-    ([model, u]) => `  "${model}": {"numApiCalls": ${u.numApiCalls}, "totalTokens": ${u.totalTokens}}`
-  );
-  return `{\n${lines.join(',\n')}\n}`;
+  return JSON.stringify(currentUsage, null, 2);
 }
 
-function renderUsage() {
+function renderUsage(usage = {}) {
+  currentUsage = usage;
   const list = $('usage');
   list.replaceChildren();
-  for (const u of Object.values(USAGE)) {
+
+  const entries = Object.entries(usage);
+  if (entries.length === 0) {
+    list.append(el('div', 'muted', 'No API calls yet.'));
+  }
+  for (const [model, u] of entries) {
     const card = el('div', 'usage-item');
     const stats = el('div', 'usage-stats');
     for (const [label, value] of [['API calls', u.numApiCalls], ['Total tokens', u.totalTokens]]) {
@@ -158,10 +182,12 @@ function renderUsage() {
       cell.append(el('div', 'usage-label', label), el('div', 'usage-value', value.toLocaleString('en-US')));
       stats.append(cell);
     }
-    card.append(el('div', 'usage-model', u.label), stats);
+    card.append(el('div', 'usage-model', model), stats);
     list.append(card);
   }
+
   $('usage-json').textContent = usageJson();
+  $('download-btn').disabled = entries.length === 0;
 }
 
 function downloadUsage() {
@@ -173,6 +199,120 @@ function downloadUsage() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// ---------- Messages and backend status ----------
+
+function showError(message) {
+  $('error-banner').textContent = message;
+  $('error-banner').hidden = false;
+}
+
+function hideError() {
+  $('error-banner').hidden = true;
+}
+
+let backendReady = false;
+
+function setStatus(kind, text) {
+  $('status-dot').className = `status-dot status-${kind}`;
+  $('status-text').textContent = text;
+}
+
+async function checkHealth() {
+  try {
+    const response = await fetch('/api/health');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const health = await response.json();
+    backendReady = health.api_key_set;
+    if (health.api_key_set) {
+      setStatus('ok', 'Gemini · MCP ready');
+    } else {
+      setStatus('warn', 'API key missing: add GEMINI_API_KEY to .env and restart api.py');
+    }
+  } catch {
+    backendReady = false;
+    setStatus('error', 'Backend offline: start it with python api.py');
+  }
+  if (!running) $('generate-btn').disabled = !backendReady;
+}
+
+// ---------- Generate ----------
+
+let running = false;
+let timer = null;
+
+function setRunning(isRunning) {
+  running = isRunning;
+  $('generate-btn').disabled = isRunning || !backendReady;
+  clearInterval(timer);
+
+  if (!isRunning) {
+    $('generate-label').textContent = 'Generate code & tests';
+    return;
+  }
+  const started = Date.now();
+  const tick = () => {
+    const s = Math.floor((Date.now() - started) / 1000);
+    $('generate-label').textContent = `Generating… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  tick();
+  timer = setInterval(tick, 1000);
+}
+
+// Fill every section from the pipeline result returned by /api/generate
+function renderRun(result) {
+  renderSteps(Object.fromEntries((result.steps || []).map((s) => [s.name, s])));
+  renderFiles(result.file_contents, 'app/', 'code-chips', 'code-text', NOT_GENERATED);
+  renderFiles(result.file_contents, 'tests/', 'test-chips', 'test-text', NOT_GENERATED);
+  renderResults(result.test_results);
+  renderUsage(result.usage);
+}
+
+async function generate() {
+  const requirements = $('reqs').value;
+  const description = $('desc').value;
+  if (!requirements.trim()) {
+    showError('Please enter at least one requirement.');
+    $('reqs').focus();
+    return;
+  }
+
+  hideError();
+  setRunning(true);
+  renderSteps(allSteps('running'));
+
+  try {
+    const response = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requirements, description }),
+    });
+    const body = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      // 400 empty requirements, 409 run in progress, 500 crash
+      const detail = typeof body.detail === 'string' ? body.detail : `Request failed (HTTP ${response.status}).`;
+      showError(detail);
+      renderSteps();
+      return;
+    }
+
+    renderRun(body);
+    if (!body.success) {
+      showError(`${stepName(body.failed_agent)} failed: ${body.error}`);
+    }
+    // Show test results when there are some; otherwise whatever code was generated
+    selectTab(body.test_results ? 'results' : 'code');
+  } catch {
+    showError('Could not reach the backend. Is api.py still running?');
+    renderSteps();
+    await checkHealth();
+  } finally {
+    setRunning(false);
+  }
+}
+
+// ---------- Inputs ----------
 
 function wireInput() {
   const fileInput = $('upload-input');
@@ -189,14 +329,17 @@ function wireInput() {
     $('desc').focus();
   });
 
-  $('generate-btn').addEventListener('click', () => selectTab('results'));
+  $('generate-btn').addEventListener('click', generate);
   $('download-btn').addEventListener('click', downloadUsage);
 }
 
-$('code-text').textContent = CODE_TEXT;
-$('test-text').textContent = TEST_TEXT;
+// ---------- Start ----------
+
 renderSteps();
-renderResults();
-renderUsage();
+renderFiles({}, 'app/', 'code-chips', 'code-text', PLACEHOLDER_CODE);
+renderFiles({}, 'tests/', 'test-chips', 'test-text', PLACEHOLDER_CODE);
+renderResults(null);
+renderUsage({});
 wireInput();
 selectTab('code');
+checkHealth();

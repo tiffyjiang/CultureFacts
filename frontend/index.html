@@ -26,14 +26,16 @@ Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam 
           <div class="brand-sub">Multi-agent code generator · MCP</div>
         </div>
       </div>
-      <div class="status">
-        <span class="status-dot status-dot-offline"></span>
-        <span>Sample data · backend not connected</span>
+      <div class="status" role="status">
+        <span class="status-dot status-checking" id="status-dot"></span>
+        <span id="status-text">Checking backend…</span>
       </div>
     </div>
   </header>
 
   <main class="main">
+
+    <div class="banner-error" id="error-banner" role="alert" hidden></div>
 
     <div class="row row-stretch">
       <div class="card input-card">
@@ -42,16 +44,15 @@ Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam 
         <textarea id="desc" rows="3" class="desc">Culture Facts is a software application that provides users with interesting and educational facts about different cultures from around the world.</textarea>
         <label for="reqs" class="field-label">Requirements</label>
         <span class="hint">Please input one per line</span>
-        <textarea id="reqs" rows="11" class="reqs mono">1. Store facts with country, region, category, text
-2. Show a random culture fact
-3. View all facts for a country
-4. Filter facts by region
-5. Filter facts by category
-6. Search facts by keyword
-7. Save facts to favorites
-8. View and remove favorites
-9. Add a new fact (reject empty fields)
-10. Show a message when no results match</textarea>
+        <textarea id="reqs" rows="11" class="reqs mono">- The app stores a built-in collection of culture facts for at least 10 countries, with at least 3 facts per country. Each fact has a category: food, festivals, traditions, language, or etiquette.
+- Users can see a list of all available countries, sorted alphabetically.
+- Users can pick a country and see all of its facts. Country names are case-insensitive, and an unknown country returns an empty list.
+- Users can see the list of all fact categories.
+- Users can filter facts by category across all countries.
+- Users can get a random fact, optionally limited to one country or one category.
+- Users can search facts by keyword (case-insensitive) and see each matching fact with its country.
+- Users can add a new fact to a country. Empty fact text or an invalid category is rejected with an error.
+- Users can take a quiz question: the app shows a fact and four country options, one of which is correct, and checks the user's answer.</textarea>
         <div class="btn-row">
           <button type="button" class="btn" id="upload-btn">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -65,7 +66,7 @@ Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam 
         </div>
         <button type="button" class="btn-primary" id="generate-btn">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-          <span>Generate code &amp; tests</span>
+          <span id="generate-label">Generate code &amp; tests</span>
         </button>
       </div>
 
@@ -84,15 +85,12 @@ Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam 
 
         <div class="tab-body">
           <div class="panel" id="panel-code" role="tabpanel">
-            <div class="chips">
-              <span class="chip chip-blue mono">culture_facts.py</span>
-              <span class="chip chip-gray mono">facts.json</span>
-            </div>
+            <div class="chips" id="code-chips"></div>
             <pre class="code" id="code-text"></pre>
           </div>
 
           <div class="panel" id="panel-tests" role="tabpanel" hidden>
-            <span class="chip chip-blue mono chip-start">test_culture_facts.py</span>
+            <div class="chips" id="test-chips"></div>
             <pre class="code" id="test-text"></pre>
           </div>
 
@@ -103,16 +101,17 @@ Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam 
               <div class="stat"><div class="stat-label">Pass rate (need 80%)</div><div class="stat-value" id="stat-rate"></div></div>
             </div>
             <div class="results" id="results"></div>
+            <pre class="code code-sm" id="results-output" hidden></pre>
           </div>
 
           <div class="panel panel-run" id="panel-run" role="tabpanel" hidden>
             <div class="run-title">Run the generated app</div>
-            <pre class="code code-sm">cd generated/culture_facts
-python culture_facts.py</pre>
+            <pre class="code code-sm">cd workspace
+python -m app.culture_facts</pre>
             <div class="run-title">Run the generated tests</div>
-            <pre class="code code-sm">pip install pytest
-python run_tests.py</pre>
-            <div class="muted">Generated files are saved to <span class="mono">generated/culture_facts/</span>.</div>
+            <pre class="code code-sm">cd workspace
+python -m pytest tests</pre>
+            <div class="muted">Generated files are saved to <span class="mono">workspace/</span> in the project folder. Each run replaces the previous files.</div>
           </div>
         </div>
       </section>

@@ -111,8 +111,14 @@ class TesterAgent(Agent):
             )
             tests = _extract_code(await ask(fix_prompt, system=SYSTEM_PROMPT))
 
-        if _count_tests(tests) < MIN_TESTS:
-            raise RuntimeError(f"Tester could not produce {MIN_TESTS} valid tests")
+        # Validate the final results after all repair attempts.
+        final_problems = _problems(tests, results)
+
+        if final_problems:
+            raise RuntimeError(
+                "Test validation failed after repair attempts: "
+                + "; ".join(final_problems)
+            )
 
         await mcp.call_tool("write_file", path=TEST_PATH, content=tests)
         return json.dumps({"test_files": [TEST_PATH]})

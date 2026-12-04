@@ -11,12 +11,17 @@ import ast
 import json
 import re
 
+from google.genai import types
+
 from agents.base import Agent
 from agents.llm import ask
 from mcp_client.client import MCPClient
 
 # The Coder has the hardest job, so it uses a stronger model than the Analyst and Tester
 CODER_MODEL = "gemini-3.5-flash"
+
+# Limit how long the model reasons before writing code; full thinking made calls hit the 3-minute timeout
+CODER_THINKING = types.ThinkingLevel.LOW
 
 MAX_FIX_ATTEMPTS = 2  # error handling: how many times to ask Gemini to repair broken code
 
@@ -73,7 +78,7 @@ class CoderAgent(Agent):
         module_path = spec.get("module", "app/culture_facts.py")
         prompt = PROMPT_TEMPLATE.format(module=module_path, spec=json.dumps(spec, indent=2))
 
-        code = _extract_code(await ask(prompt, system=SYSTEM_PROMPT, model=CODER_MODEL))
+        code = _extract_code(await ask(prompt, system=SYSTEM_PROMPT, model=CODER_MODEL, thinking=CODER_THINKING))
 
         # Error handling: if the code doesn't parse or is missing functions, send the problems back to Gemini
         problems = _find_problems(code, spec)
@@ -86,7 +91,9 @@ class CoderAgent(Agent):
                 + "\n- ".join(problems)
                 + f"\n\nPrevious code:\n```python\n{code}```\nReturn the corrected full module."
             )
-            code = _extract_code(await ask(fix_prompt, system=SYSTEM_PROMPT, model=CODER_MODEL))
+            code = _extract_code(
+                await ask(fix_prompt, system=SYSTEM_PROMPT, model=CODER_MODEL, thinking=CODER_THINKING)
+            )
             problems = _find_problems(code, spec)
 
         if problems:

@@ -1,5 +1,5 @@
 /* CSS file for the Culture Facts AI Coder frontend.
-Group members: Connor Ng - 24947750, Tiffany Yan - 51494306, Partha Khundrakpam - 12207727, Sohail Sandhu — 36449639 */
+Group 14 members: Connor Ng - 24947750 · Tiffany Yan - 51494306 · Partha Khundrakpam - 12207727 · Sohail Sandhu - 36449639 */
 
 :root {
   --accent: #0F766E;
@@ -55,8 +55,19 @@ textarea:focus, button:focus-visible, a:focus-visible {
 .brand-title { font-weight: 700; font-size: 18px; }
 .brand-sub { font-size: 13px; color: var(--text-3); }
 .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
-.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #16A34A; }
-.status-dot-offline { background: #D97706; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #9CA3AF; }
+.status-ok { background: #16A34A; }
+.status-warn { background: #D97706; }
+.status-error { background: #DC2626; }
+.status-checking { background: #9CA3AF; }
+
+/* Error banner (pipeline failures, HTTP errors, backend offline) */
+.banner-error {
+  padding: 12px 16px; border: 1px solid #FECACA; border-radius: 10px;
+  background: #FEF2F2; color: var(--fail); font-size: 14px; line-height: 1.5;
+  overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.banner-error[hidden] { display: none; }
 
 /* Layout */
 .main {
@@ -89,6 +100,8 @@ textarea {
   border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;
 }
 .btn:hover { background: var(--surface-2); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled:hover { background: var(--surface); }
 .btn-danger { font-weight: 500; border-color: #FECACA; background: #FEF2F2; color: #B91C1C; }
 .btn-danger:hover { background: #FEE2E2; }
 .btn-primary {
@@ -97,7 +110,8 @@ textarea {
   display: flex; align-items: center; justify-content: center; gap: 8px;
 }
 .btn-primary:hover { filter: brightness(0.92); }
-.btn-primary:disabled { opacity: 0.7; cursor: progress; }
+.btn-primary:disabled { opacity: 0.7; cursor: not-allowed; }
+.btn-primary:disabled:hover { filter: none; }
 
 /* Pipeline */
 .pipeline-card {
@@ -136,6 +150,7 @@ textarea {
 .panel[hidden] { display: none; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.chips[hidden] { display: none; }
 .chip { padding: 4px 10px; border-radius: 6px; font-size: 13px; }
 .chip-blue { background: #EFF6FF; color: #1E40AF; }
 .chip-gray { background: #F3F4F6; color: var(--text-2); }
@@ -161,6 +176,9 @@ textarea {
 }
 .result-name { min-width: 0; overflow-wrap: anywhere; }
 .result-status { font-weight: 600; flex: none; }
+.result.muted { font-family: inherit; }
+.results > .result:first-child { border-top: none; }
+.code[hidden] { display: none; }
 
 .panel-run { gap: 14px; font-size: 14px; line-height: 1.5; }
 .run-title { font-weight: 600; }

@@ -1,4 +1,9 @@
-# Name: Partha khundrakpam ID: 12207727
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+# Author: Partha Khundrakpam
 
 """
 Shared helper every agent uses to call the Gemini model.

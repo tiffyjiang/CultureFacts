@@ -1,5 +1,9 @@
-# Name: Sohail Sandhu
-# Student ID: 36449639
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+# Author: Sohail Sandhu
 # Purpose: Test orchestrator error handling.
 
 import pytest
@@ -116,6 +120,8 @@ def test_final_validation(
             return ["app/culture_facts.py"]
         if name == "read_messages":
             return []
+        if name == "read_file":
+            return "# generated code"
         return None
 
     mcp = MagicMock()

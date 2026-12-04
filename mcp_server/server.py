@@ -1,3 +1,9 @@
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+
 """
 MCP server for Culture Facts: exposes tools agents use to save files,
 run tests, and send messages to each other. File access is limited to ./workspace.
@@ -90,7 +96,7 @@ def run_tests(test_path: str = "tests") -> dict:
 
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "pytest", str(target), "-q",
+            [sys.executable, "-m", "pytest", str(target), "-q", "-rA",
              "--no-header", "-p", "no:cacheprovider"],
             cwd=WORKSPACE,
             stdin=subprocess.DEVNULL,
@@ -109,6 +115,7 @@ def run_tests(test_path: str = "tests") -> dict:
             "total": 1,
             "exit_code": 124,
             "output": f"Test execution timeout after {exc.timeout} seconds.",
+            "tests": [],
         }
 
     output = proc.stdout + proc.stderr
@@ -123,7 +130,16 @@ def run_tests(test_path: str = "tests") -> dict:
         "total": sum(counts.values()),
         "exit_code": proc.returncode,
         "output": output[-4000:],
+        "tests": _parse_test_outcomes(output),  # parsed before the output is trimmed
     }
+
+
+def _parse_test_outcomes(output: str) -> list[dict]:
+    """Read pytest's -rA summary lines (e.g. 'PASSED tests/x.py::test_a') into per-test results."""
+    return [
+        {"name": node_id.split("::", 1)[1], "passed": outcome == "PASSED"}
+        for outcome, node_id in re.findall(r"^(PASSED|FAILED|ERROR) (\S+::\S+)", output, re.MULTILINE)
+    ]
 
 
 # Messaging tools: how agents hand work to each other over MCP

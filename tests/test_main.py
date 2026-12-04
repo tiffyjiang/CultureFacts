@@ -1,5 +1,9 @@
-# Name: Sohail Sandhu
-# Student ID: 36449639
+# Group 14
+# Connor Ng - 24947750
+# Tiffany Yan - 51494306
+# Partha Khundrakpam - 12207727
+# Sohail Sandhu - 36449639
+# Author: Sohail Sandhu
 # Purpose: Test command-line execution and error handling.
 
 import sys

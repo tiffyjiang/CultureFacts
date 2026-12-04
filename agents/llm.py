@@ -15,9 +15,10 @@ import asyncio
 import json
 import os
 
+import httpx
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 from usage import tracker
 
@@ -35,6 +36,17 @@ FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash")
 TIMEOUT_MS = 180_000  # error handling: give up on a call after 3 minutes instead of hanging forever
 
 _client: genai.Client | None = None
+
+
+class ModelTimeout(RuntimeError):
+    """The model ran out of time. Retrying the same model would likely time out again."""
+
+
+def _is_timeout(error: Exception) -> bool:
+    """True for a 504 DEADLINE_EXCEEDED from Gemini, or a local request timeout."""
+    if isinstance(error, errors.APIError) and error.code == 504:
+        return True
+    return isinstance(error, (httpx.TimeoutException, asyncio.TimeoutError))
 
 
 def _get_client() -> genai.Client:
@@ -56,30 +68,45 @@ def _record_usage(model: str, response) -> None:
     tracker.record(model, tokens)
 
 
-async def ask(prompt: str, *, system: str = "", model: str = DEFAULT_MODEL, want_json: bool = False) -> str:
+async def ask(
+    prompt: str,
+    *,
+    system: str = "",
+    model: str = DEFAULT_MODEL,
+    want_json: bool = False,
+    thinking: types.ThinkingLevel | None = None,
+) -> str:
     """
     Send one prompt to Gemini and return its text reply.
     system: instructions describing the agent's role.
     want_json: ask Gemini to reply with JSON only (used for structured output).
+    thinking: how much the model may reason before answering (e.g. ThinkingLevel.LOW).
+        Less thinking means a faster reply. None leaves the model's default.
     Tries the requested model first; if every retry fails, tries FALLBACK_MODEL once more.
     """
     # The backup must be a different model; if this call already uses FALLBACK_MODEL, fall back to the default
     backup = FALLBACK_MODEL if model != FALLBACK_MODEL else DEFAULT_MODEL
     try:
-        return await _ask_with_retries(prompt, system, model, want_json)
-    except RuntimeError:
+        return await _ask_with_retries(prompt, system, model, want_json, thinking)
+    except RuntimeError:  # includes ModelTimeout
         if backup == model:
             raise
         print(f"[llm] {model} unavailable, switching to backup model {backup}")
-        return await _ask_with_retries(prompt, system, backup, want_json)
+        return await _ask_with_retries(prompt, system, backup, want_json, thinking)
 
 
-async def _ask_with_retries(prompt: str, system: str, model: str, want_json: bool) -> str:
-    """Call one model, retrying up to MAX_RETRIES times and waiting longer after each failure."""
+async def _ask_with_retries(
+    prompt: str, system: str, model: str, want_json: bool, thinking: types.ThinkingLevel | None
+) -> str:
+    """
+    Call one model, retrying up to MAX_RETRIES times and waiting longer after each failure.
+    A timeout is not retried: it raises ModelTimeout straight away so ask() can switch models.
+    """
     config = types.GenerateContentConfig(
         system_instruction=system or None,
         response_mime_type="application/json" if want_json else None,
         http_options=types.HttpOptions(timeout=TIMEOUT_MS),
+        thinking_config=types.ThinkingConfig(thinking_level=thinking) if thinking else None,
     )
 
     last_error: Exception | None = None
@@ -95,6 +122,9 @@ async def _ask_with_retries(prompt: str, system: str, model: str, want_json: boo
         except Exception as error:  # network errors, rate limits, empty replies
             last_error = error
             print(f"[llm] call to {model} failed (attempt {attempt}/{MAX_RETRIES}): {error}")
+            if _is_timeout(error):
+                # Retrying would likely wait out the whole timeout again, so give up on this model now
+                raise ModelTimeout(f"{model} timed out: {error}") from error
             if attempt < MAX_RETRIES:
                 await asyncio.sleep(2 * attempt)  # back off: 2s, then 4s
 
